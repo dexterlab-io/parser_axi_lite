@@ -1,135 +1,345 @@
-DexterLab AXI‑Lite Backend — Release Notes
-Version: 1.0.0  
-Date: 2026‑10‑08
+# DexterLab AXI-Lite Backend — Release Notes
 
-Overview
-Release 1.0.0 introduces the first standalone version of the DexterLab AXI‑Lite backend.
-The backend provides a complete hardware engine for translating parser commands into AXI‑Lite bus transactions, supporting single‑beat reads and writes, byte‑enable propagation, and fully AXI‑Lite‑compliant handshake behavior.
+Version: 1.1.0
 
-This release includes the full RTL implementation, complete documentation suite, and both GHDL and Vivado simulation environments.
+Release Date: 2026-10-08
 
-Key Features
-AXI‑Lite RTL Backend
-Single‑beat write transactions (AW, W, B)
+Status:
 
-Single‑beat read transactions (AR, R)
+```text
+Stable
+```
 
-AXI‑Lite handshake behavior (VALID/READY)
+Compatible With:
 
-Byte‑enable propagation (WSTRB)
+```text
+DexterLab Parser v1.1.0
+```
 
-Deterministic response handling
+---
 
-Fully synchronous design
+# Overview
 
-Parser Integration
-Compatible with parser_core v1.1.0
+Release 1.1.0 introduces the AXI-Lite backend aligned with the DexterLab Parser v1.1.0 command architecture.
 
-Backward‑compatible with parser_core v1.0.0
+The backend provides a complete AXI-Lite execution engine capable of executing protocol-independent DexterLab commands while preserving the standardized command and response model.
 
-Direct connection to t_cmd_out and t_rsp_in
+Although AXI-Lite does not support native burst transactions, the backend maintains compatibility with the complete DexterLab command set through internal transaction sequencing.
 
-No wrapper required
+This release includes:
 
-Testbench and Simulation
-Complete AXI‑Lite testbench (tb_axi_lite.vhd)
+- AXI-Lite RTL implementation
+- Updated command architecture support
+- Updated response model
+- Complete documentation suite
+- GHDL simulation environment
+- Vivado / XSIM simulation environment
 
-AXI‑Lite slave model
+---
 
-RAM model for read/write validation
+# Key Features
 
-parser command generator
+## AXI-Lite RTL Backend
 
-monitors and scoreboard
+Supported protocol features:
 
+```text
+Single-Beat Write Transactions (AW, W, B)
+
+Single-Beat Read Transactions (AR, R)
+
+VALID / READY Handshake Handling
+
+WSTRB Propagation
+
+Deterministic Response Handling
+
+Fully Synchronous Design
+```
+
+---
+
+## Multibeat Command Support
+
+AXI-Lite does not provide native burst support.
+
+The backend therefore implements transaction sequencing for:
+
+```text
+BURST_READ
+BURST_WRITE
+
+FIFO_READ
+FIFO_WRITE
+
+WRAP_READ
+WRAP_WRITE
+
+BURST_CHECK
+FIFO_CHECK
+WRAP_CHECK
+```
+
+by converting multibeat commands into multiple AXI-Lite single-beat accesses.
+
+Example:
+
+```text
+BURST_WRITE (Length = 4)
+
+        ↓
+
+WRITE Beat 0
+
+WRITE Beat 1
+
+WRITE Beat 2
+
+WRITE Beat 3
+```
+
+This allows command streams to remain compatible across AXI-Lite and AXI-FULL backends.
+
+---
+
+# Parser Integration
+
+The backend integrates with the standard DexterLab interfaces:
+
+```text
+t_cmd_out
+
+t_rsp_out
+
+t_rsp_in
+```
+
+The implementation supports:
+
+```text
+cmd_lock
+
+rsp_end_cmd
+```
+
+through the standard DexterLab command architecture.
+
+No wrapper is required.
+
+---
+
+# Response Model
+
+The backend implements the standardized DexterLab response architecture:
+
+```text
+rsp_valid
+
+rsp_data
+
+rsp_err_valid
+
+rsp_err_code
+
+rsp_err_addr
+
+rsp_err_beat
+
+rsp_err_id
+
+rsp_end_cmd
+```
+
+This aligns AXI-Lite behavior with the current DexterLab ecosystem.
+
+---
+
+# Testbench and Simulation
+
+## Testbench
+
+The release includes:
+
+```text
+AXI-Lite Slave Model
+
+RAM Model
+
+Command Generator
+
+Monitors
+
+Scoreboard
+```
+
+providing full protocol verification.
+
+---
+
+## GHDL Simulation
+
+Features:
+
+```text
+Makefile Automation
+
+Waveform Generation
+
+Debug Logging
+
+Regression Execution
+```
+
+---
+
+## Vivado / XSIM Simulation
+
+Features:
+
+```text
+xvhdl / xelab / xsim Flow
+
+Batch Simulation
+
+GUI Debugging
+
+Waveform Database Support
+
+Cleanup Automation
+```
+
+---
+
+# Documentation
+
+Included documentation:
+
+```text
+DexterLab AXI-Lite Backend
+
+DexterLab AXI-Lite Architecture
+
+DexterLab AXI-Lite Architecture Diagrams
+
+DexterLab AXI-Lite Command Mapping
+
+DexterLab AXI-Lite Timing Specification
+
+DexterLab AXI-Lite Error Model
+
+DexterLab AXI-Lite Integration Guide
+
+DexterLab AXI-Lite Quickstart Guide
+
+DexterLab AXI-Lite Testbench Architecture
+
+DexterLab AXI-Lite Address Map Guidelines
+
+Simulation Guides
+```
+
+All documentation follows the DexterLab Documentation Suite structure.
+
+---
+
+# Stability and Validation
+
+The AXI-Lite backend has been validated through:
+
+```text
 GHDL Simulation
-Makefile automation
 
-waveform generation (ghw, vcd, fst)
+Vivado / XSIM Simulation
+```
 
-debug logging support
+Verification coverage includes:
 
-Vivado/XSIM Simulation
-xvhdl/xelab/xsim flow
+```text
+Single Transfers
 
-batch and GUI simulation
+Burst Emulation
 
-waveform database (.wdb)
+FIFO Emulation
 
-cleanup automation
+WRAP Emulation
 
-Documentation
-Included under docs/:
+WSTRB Operations
 
-AXI‑Lite Backend Overview
+Response Generation
 
-AXI‑Lite Architecture
+Error Reporting
 
-AXI‑Lite Command Mapping
+Timeout Handling
 
-AXI‑Lite Timing & Handshake Rules
+Command Completion
+```
 
-AXI‑Lite Error Model
+The backend is considered stable and ready for integration into FPGA, SoC, educational, and research environments.
 
-AXI‑Lite Integration Guide
+---
 
-Testbench Architecture
+# Known Limitations
 
-Quickstart Guide
+AXI-Lite protocol limitations remain applicable:
 
-Documentation Index
+```text
+No Native AXI Bursts
 
-Address Map Guidelines
+No AWLEN
 
-Arbiter Specification (for multi‑master systems)
+No ARLEN
 
-Simulation Guides (GHDL and Vivado)
+No WLAST
 
-All documentation follows the DexterLab Documentation Suite 2026 structure.
+No RLAST
+```
 
-Stability and Validation
-The AXI‑Lite backend RTL has been fully validated through:
+The backend compensates for these limitations through command sequencing.
 
-complete GHDL simulation
+Current implementation assumptions:
 
-complete Vivado/XSIM simulation
+```text
+Single AXI-Lite Master
 
-write/read channel tests
+Single Clock Domain
+```
 
-WSTRB propagation tests
+Optional AXI features not used:
 
-parser integration tests
+```text
+QoS
 
-error‑handling tests
+Region
 
-The backend is stable and ready for integration into SoC designs, educational projects, and research environments.
+User Signals
+```
 
-Known Limitations
-AXI‑Lite does not support bursts
+---
 
-No FIFO mode
+# Future Work
 
-No WRAP mode
+Planned enhancements include:
 
-No multi‑beat sequencing
+```text
+AHB-Lite Backend
 
-No AXI QoS, region, or user signals
+TileLink-UL Backend
 
-Single‑master configuration only
+Additional Verification Coverage
 
-Error reporting limited to parser response codes
+Extended Diagnostics
 
-Future Work
-AXI‑Full backend (already released)
+Additional Integration Examples
+```
 
-AHB‑Lite backend
+---
 
-TileLink‑UL Lite backend
+# Summary
 
-Multi‑master arbitration enhancements
+Release 1.1.0 delivers a complete, stable, and fully documented AXI-Lite backend aligned with the DexterLab Parser v1.1.0 architecture.
 
-Extended AXI‑Lite diagnostics
+The backend preserves compatibility with the complete DexterLab command model by translating multibeat commands into deterministic sequences of AXI-Lite single-beat accesses, allowing the same command streams to execute consistently across AXI-Lite and AXI-FULL implementations.
 
-Summary
-Release 1.0.0 delivers a complete, stable, and fully documented AXI‑Lite backend for the DexterLab parser system.
-It is ready for integration, simulation, and further development, and aligns with the DexterLab 2026 documentation ecosystem.
+---
+
+# End of Document

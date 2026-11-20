@@ -1,136 +1,518 @@
-📘 DexterLab AXI‑Lite Backend Documentation
-Directory: parser_axi_lite/docs/  
-DexterLab Documentation Suite — 2026 Edition
+# DexterLab AXI-Lite Backend Documentation
 
-This directory contains all documentation related to the AXI‑Lite backend of the DexterLab command system.
-It describes how parser commands are translated into AXI‑Lite bus transactions, how single‑beat semantics are handled, how the backend integrates with the parser core, and how to simulate and validate the design.
+Version: 1.1.0
 
-The documentation is modular, readable, and structured so each file can be consulted independently.
+Directory:
 
-1. Core Backend Documentation
-AXI‑Lite Backend Overview
-backend_axi_lite.md  
-High‑level description of the backend, supported AXI‑Lite features, parser integration, error handling, and simulation support.
-Includes the important note on parser‑side burst expansion.
+```text
+parser_axi_lite/docs
+```
 
-AXI‑Lite Backend Architecture
-axi_lite_architecture.md  
-Detailed description of the backend’s internal architecture, including the command decode unit, address handler, write/read controllers, and response pipeline.
+This directory contains the complete documentation suite for the DexterLab AXI-Lite backend.
 
-Architecture Diagrams
-axi_lite_architecture_diagrams.md  
-ASCII diagrams illustrating the backend’s internal data flow, address forwarding, write/read sequencing, and response handler.
+The AXI-Lite backend implements the AXI-Lite execution layer of the DexterLab command architecture.
 
-AXI‑Lite Command Mapping
-axi_lite_cmd_mapping.md  
-Explains how parser commands (t_cmd_out) are translated into AXI‑Lite transactions, including byte‑enable propagation and parser burst expansion.
+Although AXI-Lite is a single-beat protocol, the backend preserves compatibility with the complete DexterLab command set by internally sequencing multibeat commands into deterministic AXI-Lite single-beat accesses.
 
-AXI‑Lite Timing & Handshake Rules
-axi_lite_timing.md  
-Formal definition of AXI‑Lite handshake behavior (AW/W/B/AR/R), ready/valid rules, single‑beat sequencing, and corner‑case timing.
+The documentation is organized into modular documents that may be read independently or as part of the complete AXI-Lite documentation suite.
 
-AXI‑Lite Error Model
-axi_lite_errors.md  
-Lists backend‑specific error conditions (alignment, unsupported size, atomic violations, AXI slave errors) and describes how they map to parser response codes.
+---
 
-AXI‑Lite Integration Guide
-axi_lite_integration.md  
-Guidelines for integrating the backend into RAM, peripherals, SoC subsystems, and multi‑master environments. Includes arbitration rules and atomic mode behavior.
+# AXI-Lite Architecture Position
 
-2. Simulation Documentation
-GHDL Simulation
-sim_ghdl.md  
-Describes how to run the AXI‑Lite backend testbench using GHDL, including Makefile usage, waveform generation, debug logging, and directory structure.
+The AXI-Lite backend operates within the standard DexterLab architecture:
 
-Vivado / XSIM Simulation
-sim_vivado.md  
-Explains how to run the AXI‑Lite backend testbench using Vivado XSIM, including environment setup, compilation, elaboration, batch simulation, GUI usage, and cleanup.
+```text
+Parser / Master
+        |
+        v
+     Arbiter
+        |
+        v
+ AXI-Lite Backend
+        |
+        v
+    AXI-Lite Bus
+```
 
-Both simulation environments validate:
+Command semantics are defined by the DexterLab architecture.
 
-AXI‑Lite handshake behavior
+Protocol execution is implemented entirely by the AXI-Lite backend.
 
-write/read channel correctness
+---
 
-parser integration
+# 1. Core Backend Documentation
 
-response generation
+## DexterLab AXI-Lite Backend
 
-atomic mode sequencing
+```text
+DexterLab AXI-Lite Backend.md
+```
 
-3. Parser Core Dependency
-The AXI‑Lite backend depends on the DexterLab parser core.
+High-level overview of the backend.
 
-Parser Core Version: parser_core v1.1.0  
-Fully backward‑compatible with parser_core v1.0.0.
+Topics include:
 
-Burst Commands (Parser‑Side)
-The parser supports:
+```text
+Backend Responsibilities
 
-INCR bursts
+Supported Features
 
-FIFO bursts
+Command Sequencing
 
-WRAP bursts
+Response Architecture
 
-These are expanded into multiple AXI‑Lite single‑beat commands before reaching the backend.
+Simulation Support
 
-The parser core is not duplicated inside this repository.
-It is included as a dependency and referenced by the simulation and backend RTL.
+Integration Overview
+```
 
-For parser documentation, refer to the main parser repository.
+---
 
-4. Documentation Philosophy
-Modular — each file covers one topic
+## DexterLab AXI-Lite Architecture
 
-Backend‑specific — focused exclusively on AXI‑Lite behavior
+```text
+DexterLab AXI-Lite Architecture.md
+```
 
-Parser‑aware — burst expansion handled upstream
+Detailed description of the backend architecture.
 
-Simulation‑neutral — supports GHDL, Vivado, and professional simulators
+Topics include:
 
-Readable — diagrams, examples, and clear structure
+```text
+Command Decode Unit
 
-Cross‑linked — documents reference each other for easy navigation
+Command Sequencer
 
-2026‑aligned — consistent with DexterLab documentation standards
+Beat Counter
 
-5. How to Navigate
-If you are new to the AXI‑Lite backend:
+Address Generator
 
-Start with backend_axi_lite.md
+Write Controller
 
-Continue with axi_lite_architecture.md
+Read Controller
 
-View diagrams in axi_lite_architecture_diagrams.md
+WSTRB Handler
 
-Read axi_lite_cmd_mapping.md for command semantics
+Response Handler
+```
 
-Study axi_lite_timing.md for handshake rules
+---
 
-Validate your integration using sim_ghdl.md or sim_vivado.md
+## DexterLab AXI-Lite Architecture Diagrams
 
-If you are integrating hardware:
+```text
+DexterLab AXI-Lite Architecture Diagrams.md
+```
 
-Read axi_lite_integration.md
+ASCII diagrams illustrating:
 
-Review axi_lite_errors.md
+```text
+Backend Hierarchy
 
-Consult parser documentation for command semantics
+Command Sequencing
 
-6. Summary
-The docs/ directory contains:
+Address Generation
 
-complete AXI‑Lite backend architecture
+Read Path
 
-command mapping and timing rules
+Write Path
 
-backend‑specific error model
+Response Pipeline
 
-integration guidelines
+Command Completion Flow
+```
 
-GHDL and Vivado simulation documentation
+---
 
-reference to the parser core version used
+## DexterLab AXI-Lite Command Mapping
 
-This README serves as the entry point for navigating all AXI‑Lite backend documentation.
+```text
+DexterLab AXI-Lite Command Mapping.md
+```
+
+Defines how DexterLab commands are translated into AXI-Lite transactions.
+
+Topics include:
+
+```text
+READ / WRITE
+
+BURST Operations
+
+FIFO Operations
+
+WRAP Operations
+
+WSTRB Mapping
+
+Response Mapping
+
+Command Completion
+```
+
+---
+
+## DexterLab AXI-Lite Timing Specification
+
+```text
+DexterLab AXI-Lite Timing Specification.md
+```
+
+Formal definition of AXI-Lite timing behavior.
+
+Topics include:
+
+```text
+AW Channel Timing
+
+W Channel Timing
+
+B Channel Timing
+
+AR Channel Timing
+
+R Channel Timing
+
+Command Sequencing Timing
+
+Backpressure Handling
+
+Command Completion Timing
+```
+
+---
+
+## DexterLab AXI-Lite Error Model
+
+```text
+DexterLab AXI-Lite Error Model.md
+```
+
+Defines backend-specific error handling.
+
+Topics include:
+
+```text
+Alignment Errors
+
+Boundary Errors
+
+Sequencing Errors
+
+WSTRB Errors
+
+Timeout Conditions
+
+AXI Slave Errors
+
+Response Formatting
+```
+
+---
+
+## DexterLab AXI-Lite Integration Guide
+
+```text
+DexterLab AXI-Lite Integration Guide.md
+```
+
+Guidelines for integrating the backend into complete systems.
+
+Topics include:
+
+```text
+Clocking
+
+Reset
+
+AXI-Lite Slave Integration
+
+RAM Integration
+
+Peripheral Integration
+
+Address Maps
+
+Verification Recommendations
+```
+
+---
+
+# 2. Supporting Documentation
+
+## DexterLab AXI-Lite Address Map Guidelines
+
+```text
+DexterLab AXI-Lite Address Map Guidelines.md
+```
+
+Recommended address-map organization for:
+
+```text
+RAM Regions
+
+Peripheral Regions
+
+FIFO Regions
+
+Sequenced Multibeat Operations
+```
+
+---
+
+## DexterLab AXI-Lite Quickstart Guide
+
+```text
+DexterLab AXI-Lite Quickstart Guide.md
+```
+
+Rapid introduction covering:
+
+```text
+Basic Integration
+
+Simulation Setup
+
+Debugging
+
+Verification Flow
+```
+
+---
+
+## DexterLab AXI-Lite Testbench Architecture
+
+```text
+DexterLab AXI-Lite Testbench Architecture.md
+```
+
+Description of the verification environment.
+
+Topics include:
+
+```text
+Command Generator
+
+AXI-Lite Slave Model
+
+RAM Model
+
+FIFO Model
+
+Monitors
+
+Scoreboard
+
+rsp_end_cmd Verification
+```
+
+---
+
+# 3. Simulation Documentation
+
+## GHDL Simulation
+
+```text
+sim_ghdl.md
+```
+
+Open-source simulation environment.
+
+Topics include:
+
+```text
+Compilation
+
+Simulation
+
+Waveform Generation
+
+Regression Testing
+
+Debug Logging
+```
+
+---
+
+## Vivado / XSIM Simulation
+
+```text
+sim_vivado.md
+```
+
+Vivado-based simulation environment.
+
+Topics include:
+
+```text
+xvhdl
+
+xelab
+
+xsim
+
+GUI Debugging
+
+Waveform Inspection
+```
+
+---
+
+# 4. DexterLab Command Compatibility
+
+Although AXI-Lite supports only single-beat protocol transactions, the backend supports the complete DexterLab command set:
+
+```text
+READ
+
+WRITE
+
+CHECK
+
+BURST_READ
+BURST_WRITE
+BURST_CHECK
+
+FIFO_READ
+FIFO_WRITE
+FIFO_CHECK
+
+WRAP_READ
+WRAP_WRITE
+WRAP_CHECK
+```
+
+The backend maintains compatibility through internal command sequencing.
+
+The parser remains completely independent of the selected backend implementation.
+
+---
+
+# 5. Dependency on DexterLab Core Documentation
+
+The AXI-Lite backend inherits its command semantics from the DexterLab architecture.
+
+Recommended core references:
+
+```text
+Architecture Overview
+
+Design Principles
+
+Command Interface
+
+Command Flow
+
+Command Set
+
+Error Model
+
+Verification Methodology
+```
+
+The AXI-Lite repository documents only AXI-Lite-specific behavior.
+
+---
+
+# 6. Documentation Philosophy
+
+The AXI-Lite documentation follows the same principles used throughout the DexterLab ecosystem.
+
+### Modular
+
+Each document covers a specific subsystem or technical topic.
+
+### Backend-Specific
+
+Documentation focuses on AXI-Lite behavior without duplicating parser documentation.
+
+### Protocol Accurate
+
+Descriptions reflect actual backend implementation behavior and AXI-Lite protocol requirements.
+
+### Simulation Neutral
+
+Documentation supports:
+
+```text
+GHDL
+
+Vivado / XSIM
+
+Professional Simulators
+```
+
+### Cross-Linked
+
+Documents reference related material for easier navigation.
+
+### Consistent
+
+Terminology follows:
+
+```text
+DexterLab Parser v1.1.0
+
+AXI-Lite Backend v1.1.0
+```
+
+---
+
+# 7. Recommended Reading Order
+
+Recommended document order:
+
+```text
+DexterLab AXI-Lite Backend
+
+DexterLab AXI-Lite Architecture
+
+DexterLab AXI-Lite Architecture Diagrams
+
+DexterLab AXI-Lite Command Mapping
+
+DexterLab AXI-Lite Timing Specification
+
+DexterLab AXI-Lite Error Model
+
+DexterLab AXI-Lite Integration Guide
+```
+
+Supporting documents can then be consulted as needed.
+
+---
+
+# 8. Summary
+
+The AXI-Lite documentation suite provides complete coverage of:
+
+```text
+Backend Architecture
+
+Command Translation
+
+Command Sequencing
+
+Timing Behavior
+
+Error Handling
+
+Simulation
+
+System Integration
+```
+
+The documentation is aligned with:
+
+```text
+DexterLab Parser v1.1.0
+
+AXI-Lite Backend v1.1.0
+```
+
+and serves as the primary reference for developing, integrating, simulating, validating, and maintaining the AXI-Lite backend.
+
+---
+
+# End of Document

@@ -1,91 +1,198 @@
-DexterLab AXI‑Lite Backend — Change Log
+# DexterLab AXI-Lite Backend — Change Log
+
 Entries are listed from newest to oldest.
 
-[1.0.0] – 2026‑10‑08
-Added
-Initial public release of the AXI‑Lite backend.
+---
 
-Complete AXI‑Lite RTL implementation:
+# [1.1.0] – 2026-10-08
 
-Single‑beat write transactions (AW, W, B)
+## Added
 
-Single‑beat read transactions (AR, R)
+Alignment with the DexterLab Parser v1.1.0 architecture.
 
-AXI‑Lite handshake behavior (VALID/READY)
+Support for the standardized DexterLab response model:
 
-Byte‑enable propagation (WSTRB)
+```text
+rsp_valid
+rsp_data
 
-Deterministic response handling
+rsp_err_valid
+rsp_err_code
 
-Integration with DexterLab parser core:
+rsp_err_addr
+rsp_err_beat
+rsp_err_id
 
-Compatible with parser_core v1.1.0
+rsp_end_cmd
+```
 
-Backward‑compatible with parser_core v1.0.0
+Support for protected command sequences through:
 
-Full AXI‑Lite testbench (tb_axi_lite.vhd) including:
+```text
+cmd_lock
+```
 
-AXI‑Lite slave model
+handled by the Arbiter layer.
 
-RAM model for read/write validation
+Documentation suite updated to the DexterLab v1.1.0 standard.
 
-parser command generator
+---
 
-monitors and scoreboard
+## Changed
 
-GHDL simulation environment:
+AXI-Lite backend now supports the complete DexterLab multibeat command set through internal transaction sequencing.
 
-Makefile automation
+Supported commands include:
 
-waveform generation (ghw, vcd, fst)
+```text
+BURST_READ
+BURST_WRITE
 
-debug logging support
+FIFO_READ
+FIFO_WRITE
 
-Vivado/XSIM simulation environment:
+WRAP_READ
+WRAP_WRITE
 
-xvhdl/xelab/xsim flow
+BURST_CHECK
+FIFO_CHECK
+WRAP_CHECK
+```
 
-GUI waveform viewer
+Since AXI-Lite does not support native bursts, multibeat commands are executed as a sequence of AXI-Lite single-beat transactions.
 
-cleanup automation
+Example:
 
-Complete documentation under docs/:
+```text
+BURST_WRITE (Length = 4)
 
-AXI‑Lite backend overview
+        ↓
 
-AXI‑Lite architecture
+WRITE Beat 0
 
-AXI‑Lite command mapping
+WRITE Beat 1
 
-AXI‑Lite timing & handshake rules
+WRITE Beat 2
 
-AXI‑Lite error model
+WRITE Beat 3
+```
 
-AXI‑Lite integration guide
+Documentation updated to reflect:
 
-simulation guides (GHDL and Vivado)
+```text
+Command Sequencing Model
 
-testbench architecture
+Updated Error Model
 
-quickstart guide
+Updated Timing Model
 
-documentation index
+Command Completion through rsp_end_cmd
+```
 
-address map guidelines
+---
 
-arbiter specification (for multi‑master systems)
+## Validation
 
-Notes
-AXI‑Lite is a simplified subset of AXI‑Full:
+Verification coverage includes:
 
-no bursts
+```text
+Single Transfers
 
-no FIFO mode
+Burst Emulation
 
-no WRAP mode
+FIFO Emulation
 
-no multi‑beat sequencing
+WRAP Emulation
 
-The backend RTL is stable and validated through both GHDL and Vivado simulations.
+WSTRB Handling
 
-This release aligns AXI‑Lite with the DexterLab 2026 documentation ecosystem.
+Error Reporting
+
+Timeout Handling
+
+Command Completion
+```
+
+Validation performed using:
+
+```text
+GHDL
+
+Vivado / XSIM
+```
+
+---
+
+# [1.0.0] – 2026-10-08
+
+## Added
+
+Initial public release of the AXI-Lite backend.
+
+Complete AXI-Lite RTL implementation:
+
+```text
+Single-Beat Write Transactions (AW, W, B)
+
+Single-Beat Read Transactions (AR, R)
+
+VALID / READY Handshake Handling
+
+WSTRB Propagation
+
+Deterministic Response Handling
+```
+
+Integration with:
+
+```text
+DexterLab Parser v1.0.x
+```
+
+Initial verification environment including:
+
+```text
+AXI-Lite Slave Model
+
+RAM Model
+
+Command Generator
+
+Monitors
+
+Scoreboard
+```
+
+Simulation support:
+
+```text
+GHDL
+
+Vivado / XSIM
+```
+
+Initial documentation suite created.
+
+---
+
+## Notes
+
+AXI-Lite follows the AXI-Lite protocol limitations:
+
+```text
+No Native Bursts
+
+No AWLEN
+
+No ARLEN
+
+No WLAST
+
+No RLAST
+```
+
+These protocol limitations are abstracted by the backend beginning with version 1.1.0 through command sequencing and multibeat emulation.
+
+---
+
+# End of Document

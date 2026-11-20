@@ -1,108 +1,521 @@
-GHDL Simulation Guide — AXI‑Lite Backend
-DexterLab Documentation Suite — 2026 Edition
+# GHDL Simulation Environment
 
-This document explains how to run the AXI‑Lite backend simulation using GHDL.
-The GHDL environment provides fast, pure‑VHDL simulation suitable for functional and waveform‑level validation.
+AXI-Lite Backend
 
-1. Directory Structure
-Located under:
+Version: 1.1.0
 
-Codice
-parser_axi_lite/sim/ghdl/core/
-Contains:
+Directory:
 
-Makefile
+```text
+parser_axi_lite/sim/ghdl/core
+```
 
-tb_axi_lite.vhd
+---
 
-workdir/
+# Overview
 
-waveform files (.ghw, .vcd, .fst)
+This directory contains the GHDL simulation environment for the DexterLab AXI-Lite backend.
 
-log files
+The simulation environment validates:
 
-2. Requirements
-GHDL (LLVM backend recommended)
+```text
+AXI-Lite Backend RTL
 
-GTKWave for waveform viewing
+DexterLab Command Architecture Integration
 
-MSYS2 / MINGW64 or Linux
+AXI-Lite Write Transactions
 
-3. Running the Simulation
-Full simulation (compile + elaborate + run)
-Codice
+AXI-Lite Read Transactions
+
+VALID / READY Handshake Behavior
+
+WSTRB Propagation
+
+Response Generation
+
+Error Reporting
+
+Command Completion
+```
+
+The simulation includes the complete AXI-Lite testbench environment and supports both standalone backend verification and full command-flow validation.
+
+For architectural and protocol details, refer to the documentation located in:
+
+```text
+parser_axi_lite/docs
+```
+
+---
+
+# AXI-Lite Command Sequencing
+
+AXI-Lite does not support native burst transactions.
+
+To preserve compatibility with the complete DexterLab command set, the backend internally expands multibeat commands into deterministic sequences of AXI-Lite single-beat transactions.
+
+Supported commands include:
+
+```text
+BURST_READ
+BURST_WRITE
+
+FIFO_READ
+FIFO_WRITE
+
+WRAP_READ
+WRAP_WRITE
+
+BURST_CHECK
+FIFO_CHECK
+WRAP_CHECK
+```
+
+Example:
+
+```text
+BURST_WRITE (Length = 4)
+
+        ↓
+
+WRITE Beat 0
+
+WRITE Beat 1
+
+WRITE Beat 2
+
+WRITE Beat 3
+```
+
+Address generation remains consistent with DexterLab command semantics while AXI-Lite transactions remain strictly single-beat.
+
+The simulation environment validates this sequencing behavior.
+
+---
+
+# Directory Structure
+
+| File / Directory | Description |
+|------------------|-------------|
+| Makefile | Build, elaborate, simulate, and waveform automation |
+| tb_axi_lite.vhd | Top-level AXI-Lite testbench |
+| workdir/ | GHDL working directory |
+| wave.ghw | Generated GHW waveform |
+| wave.vcd | Generated VCD waveform |
+| wave.fst | Generated FST waveform |
+| README.md | This document |
+
+---
+
+# Source Import Structure
+
+The Makefile automatically imports:
+
+```text
+Parser Sources
+
+Backend Sources
+
+Testbench Sources
+```
+
+from the project hierarchy.
+
+Typical source groups include:
+
+```text
+Parser RTL
+
+AXI-Lite Backend RTL
+
+Packages
+
+Testbench Components
+
+Verification Models
+```
+
+No manual source management is normally required.
+
+---
+
+# Requirements
+
+Required software:
+
+```text
+GHDL (LLVM Backend Recommended)
+
+GTKWave
+
+GNU Make
+```
+
+Supported environments:
+
+```text
+Linux
+
+MSYS2 / MINGW64
+
+WSL
+```
+
+Supported VHDL versions:
+
+```text
+VHDL-93
+
+VHDL-2002
+
+VHDL-2008
+```
+
+---
+
+# Makefile Features
+
+The Makefile supports:
+
+```text
+Separate RTL Compilation
+
+Separate Testbench Compilation
+
+Selectable VHDL Standard
+
+Selectable Waveform Format
+
+Batch Simulation
+
+Interactive Simulation
+
+Automatic Cleanup
+```
+
+Default top-level entity:
+
+```text
+tb_axi_lite
+```
+
+Default waveform format:
+
+```text
+ghw
+```
+
+---
+
+# Running the Simulation
+
+## Full Flow
+
+Compile, elaborate, and simulate:
+
+```bash
 make all
-Batch simulation (no GUI)
-Codice
+```
+
+This performs:
+
+```text
+Cleanup
+
+RTL Compilation
+
+Testbench Compilation
+
+Elaboration
+
+Simulation
+```
+
+---
+
+## Batch Simulation
+
+Run simulation only:
+
+```bash
 make sim
-Interactive simulation (run + open waveform)
-Codice
+```
+
+Typical command:
+
+```bash
+ghdl -r tb_axi_lite --wave=wave.ghw --stop-time=200us
+```
+
+The stop time may be adjusted in the Makefile.
+
+---
+
+## Interactive Simulation
+
+Run simulation and automatically open GTKWave:
+
+```bash
 make simwave
-View waveform only
-Codice
+```
+
+This target:
+
+```text
+Removes Existing Waveform
+
+Runs Simulation
+
+Generates New Waveform
+
+Opens GTKWave
+```
+
+Recommended for protocol debugging.
+
+---
+
+# Waveform Viewing
+
+Open the generated waveform:
+
+```bash
 make wave
-4. Debug Logging
-Debug logging is controlled in:
+```
 
-Codice
+Equivalent command:
+
+```bash
+gtkwave wave.ghw &
+```
+
+---
+
+# Recommended Signals to Monitor
+
+## Command Interface
+
+```text
+cmd_valid
+
+cmd_ready
+```
+
+---
+
+## Response Interface
+
+```text
+rsp_valid
+
+rsp_data
+
+rsp_err_valid
+
+rsp_err_code
+
+rsp_end_cmd
+```
+
+---
+
+## AXI Write Interface
+
+```text
+AWVALID
+AWREADY
+
+WVALID
+WREADY
+
+BVALID
+BREADY
+```
+
+---
+
+## AXI Read Interface
+
+```text
+ARVALID
+ARREADY
+
+RVALID
+RREADY
+```
+
+---
+
+# Debug Logging
+
+Debug output is controlled through:
+
+```vhdl
+constant ENABLE_DEBUG_LOG : boolean := false;
+```
+
+located in:
+
+```text
 cmd_cfg.vhd
-Enable debug messages by setting:
+```
 
-vhdl
+---
+
+## Debug Disabled
+
+Default configuration:
+
+```vhdl
+ENABLE_DEBUG_LOG := false;
+```
+
+Behavior:
+
+```text
+No Debug Messages
+
+Warnings Remain Active
+
+Errors Remain Active
+
+Fatal Conditions Remain Active
+```
+
+---
+
+## Debug Enabled
+
+Enable logging:
+
+```vhdl
 ENABLE_DEBUG_LOG := true;
-Debug prints appear in the GHDL console output.
+```
 
-5. Generated Files
-GHDL produces:
+Behavior:
 
-workdir/ — compilation artifacts
+```text
+Command Execution Logs
 
-tb_axi_lite.ghw — GTKWave waveform
+AXI Transaction Logs
 
-.vcd / .fst — optional waveform formats
+Sequencing Logs
 
-sim.log — simulation log
+Error Reporting Logs
 
-6. Cleaning
-To remove generated files:
+Command Completion Logs
+```
 
-Codice
+Recommended during development and debugging.
+
+---
+
+# Validation Coverage
+
+The simulation environment validates:
+
+```text
+Single Transfers
+
+BURST Sequencing
+
+FIFO Sequencing
+
+WRAP Sequencing
+
+WSTRB Propagation
+
+VALID / READY Handshakes
+
+Response Generation
+
+Error Reporting
+
+Timeout Handling
+
+rsp_end_cmd Generation
+```
+
+---
+
+# Cleaning
+
+Remove generated build artifacts:
+
+```bash
 make clean
-This clears:
+```
 
-workdir/
+Typical cleanup includes:
 
-waveform files
+```text
+workdir/*.o
 
-log files
+workdir/*.cf
 
-7. What the Simulation Validates
-The AXI‑Lite GHDL testbench validates:
+wave.ghw
 
-AXI‑Lite handshake behavior
+wave.vcd
 
-AW/W/B and AR/R sequencing
+wave.fst
 
-WSTRB propagation
+Build Artifacts
+```
 
-parser burst expansion (multiple single‑beat ops)
+---
 
-error handling (alignment, slave errors, unsupported size)
+# Documentation References
 
-atomic mode behavior
+For complete information refer to:
 
-Since AXI‑Lite is single‑beat:
+```text
+DexterLab AXI-Lite Backend
 
-no burst sequencing
+DexterLab AXI-Lite Architecture
 
-no WLAST/RLAST
+DexterLab AXI-Lite Architecture Diagrams
 
-no beat counter
+DexterLab AXI-Lite Command Mapping
 
-no wrap boundary logic
+DexterLab AXI-Lite Timing Specification
 
-8. Summary
-GHDL provides fast, pure‑VHDL simulation for the AXI‑Lite backend.
-It validates the complete AXI‑Lite execution pipeline, parser integration, and error handling.
+DexterLab AXI-Lite Error Model
 
-For Vivado simulation, see sim_vivado.md.
+DexterLab AXI-Lite Integration Guide
+
+DexterLab AXI-Lite Quickstart Guide
+```
+
+located in:
+
+```text
+parser_axi_lite/docs
+```
+
+---
+
+# Summary
+
+This directory provides the complete GHDL-based verification environment for the DexterLab AXI-Lite backend.
+
+The environment validates:
+
+```text
+AXI-Lite Protocol Compliance
+
+Command Sequencing
+
+Response Generation
+
+Error Handling
+
+Command Completion
+
+Parser Integration
+```
+
+and serves as the primary open-source simulation environment for backend development and verification.
+
+---
+
+# End of Document

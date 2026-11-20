@@ -7,7 +7,7 @@
 -- ======================================================================
 --  File: axi_lite_slave.vhd
 --  Author: Dexter
---  Date: 2026-10-06
+--  Date: 2026-10-23
 --  Version: 1.0
 -- ======================================================================
 
@@ -228,7 +228,7 @@ begin
                     if s_wr_addr = x"00003000" then
 
                         if fifo_in_ready = '0' then
-                            s_bresp <= "11"; -- FIFO FULL → DECERR
+                            s_bresp <= "10"; -- FIFO FULL → SLVERR
                         else
                             fifo_in_data  <= wdata;
                             fifo_in_valid <= '1';
@@ -296,7 +296,11 @@ begin
                        (unsigned(araddr) >= x"00001000" and unsigned(araddr) <= x"00002FFF") or
                        (unsigned(araddr) = x"00003100") then
                         s_rresp_reg <= "00";
-                    else
+					elsif (unsigned(araddr) = x"00004000") then
+                        s_rresp_reg <= "01";
+					elsif (unsigned(araddr) = x"00004004") then
+                        s_rresp_reg <= "10";
+					else
                         s_rresp_reg <= "11";
                     end if;
                 end if;
@@ -320,13 +324,12 @@ begin
 
                     if s_rd_addr = x"00003100" then
                         if fifo_out_valid = '0' then
-                            s_rresp_reg <= "11";
+                            s_rresp_reg <= "10";
                         else
                             s_rresp_reg <= "00";
                         end if;
                         s_rd_active <= '0';
-
-                    else
+					else
                         s_rd_active <= '0';
                         s_rresp_reg <= "00";
                     end if;
@@ -443,55 +446,69 @@ begin
     --------------------------------------------------------------------
     s_rvalid_ram <= s_ram_ready and s_rd_active;
 
-    --------------------------------------------------------------------
-    -- MUX FINALE (AXI-Lite)
-    --------------------------------------------------------------------
-    process(
-        s_rd_active,
-        s_rd_addr,
-        s_reg_data_comb,
-        s_reg_ready_comb,
-        s_ram_dout,
-        s_rvalid_ram,
-        fifo_out_valid,
-        fifo_out_data,
-        s_rresp_reg
-    )
-    begin
-        s_rdata  <= (others => '0');
-        s_rvalid <= '0';
-        s_rresp  <= "00";
+	--------------------------------------------------------------------
+	-- MUX FINALE (AXI-Lite) — versione corretta
+	--------------------------------------------------------------------
+	process(
+		s_rd_active,
+		s_rd_addr,
+		s_reg_data_comb,
+		s_reg_ready_comb,
+		s_ram_dout,
+		s_rvalid_ram,
+		fifo_out_valid,
+		fifo_out_data,
+		s_rresp_reg
+	)
+	begin
+		s_rdata  <= (others => '0');
+		s_rvalid <= '0';
+		s_rresp  <= "00";
 
-        if s_rd_active = '1' then
+		if s_rd_active = '1' then
 
-            if s_rd_addr < x"00000020" then
-                s_rdata  <= s_reg_data_comb;
-                s_rvalid <= s_reg_ready_comb;
-                s_rresp  <= s_rresp_reg;
+			-- REGISTRI
+			if s_rd_addr < x"00000020" then
+				s_rdata  <= s_reg_data_comb;
+				s_rvalid <= s_reg_ready_comb;
+				s_rresp  <= s_rresp_reg;
 
-            elsif s_rd_addr >= x"00001000" and s_rd_addr <= x"00002FFF" then
-                s_rdata  <= s_ram_dout;
-                s_rvalid <= s_rvalid_ram;
-                s_rresp  <= s_rresp_reg;
+			-- RAM
+			elsif s_rd_addr >= x"00001000" and s_rd_addr <= x"00002FFF" then
+				s_rdata  <= s_ram_dout;
+				s_rvalid <= s_rvalid_ram;
+				s_rresp  <= s_rresp_reg;
 
-            elsif s_rd_addr = x"00003100" then
-                if fifo_out_valid = '1' then
-                    s_rdata  <= fifo_out_data;
-                    s_rvalid <= '1';
-                    s_rresp  <= s_rresp_reg;
-                else
-                    s_rdata  <= (others => '0');
-                    s_rvalid <= '1';
-                    s_rresp  <= "11";
-                end if;
+			-- FIFO @ 0x00003100
+			elsif s_rd_addr = x"00003100" then
+				s_rdata  <= fifo_out_data;
+				s_rvalid <= fifo_out_valid;  -- ⭐ niente '1' forzato
+				s_rresp  <= s_rresp_reg;     -- SLVERR/OKAY deciso nel processo sequenziale
 
-            else
-                s_rdata  <= (others => '0');
-                s_rvalid <= '1';
-                s_rresp  <= "11";
-            end if;
+			-- 0x4000, 0x4004, 0x4008 → risposte immediate
+			elsif s_rd_addr = x"00004000"
+			      or s_rd_addr = x"00004004"
+			      or s_rd_addr = x"00004008" then
 
-        end if;
-    end process;
+				s_rdata  <= (others => '0');
+				s_rvalid <= '1';
+				s_rresp  <= s_rresp_reg;
+
+			-- 0x400C → TIMEOUT: nessuna risposta
+			elsif s_rd_addr = x"0000400C" then
+				s_rdata  <= (others => '0');
+				s_rvalid <= '0';       -- mai 1
+				s_rresp  <= "00";      -- irrilevante, il master va in timeout
+
+			-- indirizzo illegale
+			else
+				s_rdata  <= (others => '0');
+				s_rvalid <= '1';      -- se vuoi DECERR immediato
+				s_rresp  <= "11";     -- DECERR
+			end if;
+
+		end if;
+	end process;
+
 
 end architecture;

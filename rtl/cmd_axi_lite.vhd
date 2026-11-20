@@ -7,7 +7,7 @@
 -- ======================================================================
 --  File: cmd_axi_lite.vhd
 --  Author: Dexter
---  Date: 2026-10-07
+--  Date: 2026-11-04
 --  Version: 1.0
 -- ======================================================================
 
@@ -60,7 +60,18 @@ end entity cmd_axi_lite;
 
 architecture rtl of cmd_axi_lite is
 
-    type t_state is (idle, wr_aw, wr_w, wr_b, rd_ar, rd_r);
+    --------------------------------------------------------------------
+    -- FSM
+    --------------------------------------------------------------------
+    type t_state is (
+        idle,
+        wr_aw,
+        wr_w,
+        wr_resp,
+        rd_ar,
+        rd_r,
+        rd_resp
+    );
     signal state_current : t_state := idle;
     signal state_next    : t_state := idle;
 
@@ -95,8 +106,11 @@ architecture rtl of cmd_axi_lite is
 
     signal s_err_valid : std_logic := '0';
     signal s_err_code  : std_logic_vector(7 downto 0) := (others => '0');
-    signal s_err_info  : std_logic_vector(31 downto 0) := (others => '0');
+    signal s_err_addr  : std_logic_vector(31 downto 0) := (others => '0');
+    signal s_err_beat  : std_logic_vector(7 downto 0) := (others => '0');
     signal s_err_id    : std_logic_vector(C_ID_WIDTH-1 downto 0) := (others => '0');
+    signal s_err_r_index : integer range 0 to 255;
+    signal s_err_w_index : integer range 0 to 255;
 
     signal s_rready : std_logic := '0';
     signal s_bready : std_logic := '0';
@@ -106,6 +120,8 @@ architecture rtl of cmd_axi_lite is
     signal s_ready : std_logic := '0';
 
     signal s_timeout_cnt : integer range 0 to C_MAX_AXI_TIMEOUT := 0;
+	signal s_timeout     : std_logic := '0';
+	signal s_timeout_reg : std_logic := '0';
 
     signal s_4k_check_ok    : std_logic := '1';
     signal s_burst_check_ok : std_logic := '1';
@@ -119,6 +135,10 @@ architecture rtl of cmd_axi_lite is
 
     -- impulso di log WRITE
     signal s_wr_log_pulse : std_logic := '0';
+
+	signal s_last_beat : std_logic := '0';
+
+	signal s_addr_prev : std_logic_vector(C_ADDR_WIDTH-1 downto 0);
 
 begin
 
@@ -218,13 +238,79 @@ begin
             -- default
             s_wr_log_pulse <= '0';
 
-            -- impulso generato nel ciclo SUCCESSIVO alla transizione wr_w → wr_b
-            if state_current /= wr_b and state_next = wr_b then
+            -- impulso generato nel ciclo SUCCESSIVO alla transizione wr_w → wr_resp
+            if state_current /= wr_resp and state_next = wr_resp then
                 s_wr_log_pulse <= '1';
             end if;
 
             state_current <= state_next;
         end if;
+    end process;
+
+    --------------------------------------------------------------------
+    -- Timeout management
+    --------------------------------------------------------------------
+    fsm_sync_timeout_proc : process(clk, resetn)
+    begin
+        if resetn = '0' then
+			s_timeout_cnt   <= 0;
+			s_timeout       <= '0';
+			s_timeout_reg   <= '0';
+
+        elsif rising_edge(clk) then
+
+			----------------------------------------------------------------
+			-- Timeout counter
+			----------------------------------------------------------------
+			if state_current = rd_r then
+				if rvalid = '1' and s_rready = '1' then
+					s_timeout_cnt <= 0;
+					s_timeout <= '0';
+				elsif s_timeout_cnt < C_MAX_AXI_TIMEOUT and s_timeout = '0' then
+					s_timeout_cnt <= s_timeout_cnt + 1;
+					s_timeout <= '0';
+				elsif s_timeout_cnt = C_MAX_AXI_TIMEOUT then
+					s_timeout_cnt <= 0;
+					s_timeout <= '1';
+				else
+					s_timeout_cnt <= 0;
+					s_timeout <= '0';
+				end if;
+
+			elsif state_current = wr_resp then
+				if bvalid = '1' and s_bready = '1' then
+					s_timeout_cnt <= 0;
+					s_timeout <= '0';
+				elsif s_timeout_cnt < C_MAX_AXI_TIMEOUT and s_timeout = '0' then
+					s_timeout_cnt <= s_timeout_cnt + 1;
+					s_timeout <= '0';
+				elsif s_timeout_cnt = C_MAX_AXI_TIMEOUT then
+					s_timeout_cnt <= 0;
+					s_timeout <= '1';
+				else
+					s_timeout_cnt <= 0;
+					s_timeout <= '0';
+				end if;
+
+			else
+				s_timeout_cnt <= 0;
+				s_timeout <= '0';
+			end if;
+
+			----------------------------------------------------------------
+			-- ⭐ LATCH TIMEOUT PER IL BEAT
+			----------------------------------------------------------------
+			if s_timeout = '1' then
+				-- TIMEOUT SCATTATO → LATCH
+				s_timeout_reg <= '1';
+
+			elsif s_beat_done = '1' then
+				-- BEAT CONSUMATO → CLEAR DEL TIMEOUT
+				s_timeout_reg <= '0';
+
+			end if;
+
+		end if;
     end process;
 
 	--------------------------------------------------------------------
@@ -248,7 +334,6 @@ begin
 
 			s_burst_len_cur <= 1;
 			s_cmd_is_write  <= '0';
-			s_timeout_cnt   <= 0;
 
 			s_burst_kind    <= BK_SINGLE;
 
@@ -256,38 +341,15 @@ begin
 			s_wrap_base     <= (others => '0');
 			s_start_offset  <= 0;
 
-			s_rd_valid <= '0';
-			s_rd_last  <= '0';
-			s_rd_data  <= (others => '0');
-			s_rd_id    <= (others => '0');
-			s_r_index  <= 0;
+			s_rd_valid  <= '0';
+			s_rd_last   <= '0';
+			s_rd_data   <= (others => '0');
+			s_rd_id     <= (others => '0');
+			s_r_index   <= 0;
+			s_err_r_index <= 0;
 
 		elsif rising_edge(clk) then
 
-			----------------------------------------------------------------
-			-- Timeout counter
-			----------------------------------------------------------------
-			if state_current = rd_r then
-				if rvalid = '1' and s_rready = '1' then
-					s_timeout_cnt <= 0;
-				else
-					if s_timeout_cnt < C_MAX_AXI_TIMEOUT then
-						s_timeout_cnt <= s_timeout_cnt + 1;
-					end if;
-				end if;
-
-			elsif state_current = wr_b then
-				if bvalid = '1' and s_bready = '1' then
-					s_timeout_cnt <= 0;
-				else
-					if s_timeout_cnt < C_MAX_AXI_TIMEOUT then
-						s_timeout_cnt <= s_timeout_cnt + 1;
-					end if;
-				end if;
-
-			else
-				s_timeout_cnt <= 0;
-			end if;
 
 			----------------------------------------------------------------
 			-- Latch del comando (solo se valido e check OK)
@@ -347,9 +409,17 @@ begin
 			----------------------------------------------------------------
 			s_rd_valid <= '0';
 
-			if rvalid = '1' and s_rready = '1' then
+			if (state_current = rd_r and rvalid = '1' and s_rready = '1') or
+			    (state_current = rd_r and s_timeout = '1') then
+			    s_err_r_index <= s_r_index;
 				s_rd_valid <= '1';
-				s_rd_data  <= rdata;
+				if s_timeout = '1' then
+					-- beat di TIMEOUT → dato sintetico
+					s_rd_data <= x"DEADBEEF";
+				else
+					-- beat normale
+					s_rd_data <= rdata;
+				end if;
 				s_rd_id    <= s_cmd_id_cur;
 
 				if s_count_beat = 1 then
@@ -404,7 +474,8 @@ begin
 			----------------------------------------------------------------
 			-- Aggiornamento indirizzo per INCR/WRAP/FIFO (WRITE)
 			----------------------------------------------------------------
-			if state_current = wr_b and bvalid='1' and s_bready='1' then
+			if (state_current = wr_resp and bvalid='1' and s_bready='1') or
+			    (state_current = wr_resp and s_timeout = '1') then
 
 				if s_burst_len_cur > 1 then
 
@@ -445,244 +516,369 @@ begin
 	end process;
 
 
-    --------------------------------------------------------------------
-    -- Generazione beat_done / cmd_done
-    --------------------------------------------------------------------
-    beat_done_proc : process(clk, resetn)
-    begin
-        if resetn = '0' then
-            s_beat_done <= '0';
-            s_cmd_done  <= '0';
+	--------------------------------------------------------------------
+	-- Generazione beat_done (solo impulso per beat)
+	--------------------------------------------------------------------
+	beat_done_proc : process(clk, resetn)
+	begin
+		if resetn = '0' then
+			s_beat_done <= '0';
+			s_last_beat  <= '0';
 
-        elsif rising_edge(clk) then
+		elsif rising_edge(clk) then
 
-            s_beat_done <= '0';
-            s_cmd_done  <= '0';
+			s_beat_done <= '0';
 
-            if state_current = wr_b and bvalid='1' and s_bready='1' then
-                s_beat_done <= '1';
+			-- beat normale WRITE
+			if state_current = wr_resp and bvalid='1' and s_bready='1' then
+				s_beat_done <= '1';
+			end if;
 
-                if s_count_beat = 1 then
-                    s_cmd_done <= '1';
-                end if;
-            end if;
+			-- beat normale READ
+			if state_current = rd_r and rvalid='1' and s_rready='1' then
+				s_beat_done <= '1';
+			end if;
 
-            if state_current = rd_r and rvalid='1' and s_rready='1' then
-                s_beat_done <= '1';
+			-- ⭐ beat “virtuale” per TIMEOUT READ
+			if state_current = rd_r and s_timeout = '1' then
+				s_beat_done <= '1';
+			end if;
 
-                if s_count_beat = 1 then
-                    s_cmd_done <= '1';
-                end if;
-            end if;
+			-- ⭐ (opzionale) beat “virtuale” per TIMEOUT WRITE
+			if state_current = wr_resp and s_timeout = '1' then
+				s_beat_done <= '1';
+			end if;
 
-        end if;
-    end process;
+			if s_count_beat = 1 then
+				s_last_beat <= '1';
+			else
+				s_last_beat <= '0';
+			end if;
+
+		end if;
+	end process;
 
     --------------------------------------------------------------------
     -- Beat counter (len → 0)
     --------------------------------------------------------------------
-    beat_counter_proc : process(clk, resetn)
-        variable v_len : integer;
-    begin
-        if resetn='0' then
-            s_count_beat <= 0;
+	beat_counter_proc : process(clk, resetn)
+		variable v_len : integer;
+	begin
+		if resetn='0' then
+			s_count_beat <= 0;
 
-        elsif rising_edge(clk) then
+		elsif rising_edge(clk) then
 
-            if state_current = idle and valid='1' and s_ready='1'
-               and s_4k_check_ok='1' and s_burst_check_ok='1' then
+			-- Latch iniziale del burst simulato
+			if state_current = idle and valid='1' and s_ready='1'
+			and s_4k_check_ok='1' and s_burst_check_ok='1' then
 
-                v_len := cmd.cmd_len;
-                if v_len < 1 then
-                    v_len := 1;
-                elsif v_len > 256 then
-                    v_len := 256;
-                end if;
+				v_len := cmd.cmd_len;
+				if v_len < 1 then
+					v_len := 1;
+				elsif v_len > 256 then
+					v_len := 256;
+				end if;
 
-                s_count_beat <= v_len;
-            end if;
+				s_count_beat <= v_len;
+			end if;
 
-            if state_current = wr_b and bvalid='1' and s_bready='1' then
-                if s_count_beat > 0 then
-                    s_count_beat <= s_count_beat - 1;
-                end if;
-            end if;
+			----------------------------------------------------------------
+			-- Decremento beat normale WRITE
+			----------------------------------------------------------------
+			if state_current = wr_resp and bvalid='1' and s_bready='1' then
+				if s_count_beat > 0 then
+					s_count_beat <= s_count_beat - 1;
+				end if;
+			end if;
 
-            if state_current = rd_r and rvalid='1' and s_rready='1' then
-                if s_count_beat > 0 then
-                    s_count_beat <= s_count_beat - 1;
-                end if;
-            end if;
+			----------------------------------------------------------------
+			-- Decremento beat normale READ
+			----------------------------------------------------------------
+			if state_current = rd_r and rvalid='1' and s_rready='1' then
+				if s_count_beat > 0 then
+					s_count_beat <= s_count_beat - 1;
+				end if;
+			end if;
 
-        end if;
-    end process;
+			----------------------------------------------------------------
+			-- ⭐ Decremento beat per TIMEOUT (READ)
+			----------------------------------------------------------------
+			if state_current = rd_r and s_timeout = '1' then
+				if s_count_beat > 0 then
+					s_count_beat <= s_count_beat - 1;
+				end if;
+			end if;
 
-    --------------------------------------------------------------------
-    -- Generazione risposte (ERRORI)
-    --------------------------------------------------------------------
-    fsm_sync_resp_proc : process(clk, resetn)
-    begin
-        if resetn = '0' then
+			----------------------------------------------------------------
+			-- ⭐ Decremento beat per TIMEOUT (WRITE) – opzionale
+			----------------------------------------------------------------
+			if state_current = wr_resp and s_timeout = '1' then
+				if s_count_beat > 0 then
+					s_count_beat <= s_count_beat - 1;
+				end if;
+			end if;
 
-            s_err_valid <= '0';
-            s_err_code  <= (others => '0');
-            s_err_info  <= (others => '0');
-            s_err_id    <= (others => '0');
+		end if;
+	end process;
 
-        elsif rising_edge(clk) then
+	--------------------------------------------------------------------
+	-- Generazione risposte (ERRORI + OKAY + cmd_done)
+	--------------------------------------------------------------------
+	fsm_sync_resp_proc : process(clk, resetn)
+	begin
+		if resetn = '0' then
 
-            s_err_valid <= '0';
+			s_err_valid <= '0';
+			s_err_code  <= (others => '0');
+			s_err_addr  <= (others => '0');
+			s_err_id    <= (others => '0');
+			s_err_beat  <= (others => '0');
+			s_cmd_done  <= '0';
 
-            ----------------------------------------------------------------
-            -- TIMEOUT
-            ----------------------------------------------------------------
-            if s_timeout_cnt = C_MAX_AXI_TIMEOUT then
-                s_err_valid <= '1';
-                s_err_code  <= x"04";  -- TIMEOUT
-                s_err_info  <= (others => '0');
-                s_err_id    <= s_cmd_id_cur;
-            end if;
+		elsif rising_edge(clk) then
 
-            ----------------------------------------------------------------
-            -- BOUNDARY_ERR (comando illegale)
-            ----------------------------------------------------------------
-            if state_current = idle and valid='1' and s_ready='1' and s_4k_check_ok='0' then
-                s_err_valid <= '1';
-                s_err_code  <= std_logic_vector(to_unsigned(6,8));
-                s_err_info  <= s_addr_cur;
-                s_err_id    <= s_cmd_id_cur;
-            end if;
+			-- default
+			s_err_valid <= '0';
+			s_cmd_done  <= '0';
 
-            ----------------------------------------------------------------
-            -- BURST_ERR (errore semantico burst)
-            ----------------------------------------------------------------
-            if state_current = idle and valid='1' and s_ready='1' and s_burst_check_ok='0' then
-                s_err_valid <= '1';
-                s_err_code  <= std_logic_vector(to_unsigned(7,8));
-                s_err_info  <= s_addr_cur;
-                s_err_id    <= s_cmd_id_cur;
-            end if;
+			----------------------------------------------------------------
+			-- BOUNDARY_ERR
+			----------------------------------------------------------------
+			if state_current = idle and valid='1' and s_ready='1' and s_4k_check_ok='0' then
+				s_err_valid <= '1';
+				s_err_code  <= x"16";
+				s_err_addr  <= s_addr_cur;
+				s_err_id    <= s_cmd_id_cur;
+				s_err_beat  <= (others => '0');
+				s_cmd_done  <= '1';
+			end if;
 
-            ----------------------------------------------------------------
-            -- WRITE-family: errore da BRESP
-            ----------------------------------------------------------------
-            if s_cmd_is_write = '1' then
-                if bvalid = '1' and s_bready = '1' then
-                    s_err_code <= "000000" & bresp;
-                    s_err_id   <= s_cmd_id_cur;
+			----------------------------------------------------------------
+			-- BURST_ERR
+			----------------------------------------------------------------
+			if state_current = idle and valid='1' and s_ready='1' and s_burst_check_ok='0' then
+				s_err_valid <= '1';
+				s_err_code  <= x"17";
+				s_err_addr  <= s_addr_cur;
+				s_err_id    <= s_cmd_id_cur;
+				s_err_beat  <= (others => '0');
+				s_cmd_done  <= '1';
+			end if;
 
-                    if bresp /= "00" then
-                        s_err_valid <= '1';
-                        s_err_info  <= (others => '0');
-                    end if;
-                end if;
-            end if;
+			----------------------------------------------------------------
+			-- TIMEOUT WRITE (parallel path)
+			----------------------------------------------------------------
+			if s_cmd_is_write='1' and s_timeout_reg='1' then
+				s_err_valid <= '1';
+				s_err_code  <= x"14";  -- TIMEOUT
+				s_err_addr  <= s_addr_cur;
+				s_err_id    <= s_cmd_id_cur;
+				s_err_beat  <= std_logic_vector(to_unsigned(s_err_w_index, 8));
 
-            ----------------------------------------------------------------
-            -- READ-family: errore da RRESP
-            ----------------------------------------------------------------
-            if s_cmd_is_write = '0' then
-                if rvalid = '1' and s_rready = '1' then
-                    s_err_code <= "000000" & rresp;
-                    s_err_id   <= s_cmd_id_cur;
+				if s_last_beat='1' then
+					s_cmd_done <= '1';
+				end if;
+			end if;
 
-                    if rresp /= "00" then
-                        s_err_valid <= '1';
-                        s_err_info  <= (others => '0');
-                    end if;
-                end if;
-            end if;
+			----------------------------------------------------------------
+			-- TIMEOUT READ (parallel path)
+			----------------------------------------------------------------
+			if s_cmd_is_write='0' and s_timeout_reg='1' then
+				s_err_valid <= '1';
+				s_err_code  <= x"14";  -- TIMEOUT
+				s_err_addr  <= s_addr_cur;
+				s_err_id    <= s_cmd_id_cur;
+				s_err_beat  <= std_logic_vector(to_unsigned(s_err_r_index, 8));
 
-        end if;
-    end process;
+				if s_last_beat='1' then
+					s_cmd_done <= '1';
+				end if;
+			end if;
 
-    --------------------------------------------------------------------
-    -- FSM combinatoria AXI-Lite (scelta stato successivo)
-    --------------------------------------------------------------------
-    fsm_comb_proc : process(
-        state_current,
-        valid,
-        cmd,
-        s_ready,
-        s_4k_check_ok,
-        awready,
-        wready,
-        arready,
-        s_beat_done,
-        s_cmd_done
-    )
-    begin
-        state_next <= state_current;
+			----------------------------------------------------------------
+			-- WRITE-family (OKAY/SLVERR/DECERR)
+			----------------------------------------------------------------
+			if s_cmd_is_write='1' then
+				if state_current = wr_resp and bvalid='1' and s_bready='1' then
 
-        case state_current is
+					s_err_id   <= s_cmd_id_cur;
+					s_err_addr <= s_addr_cur;
+					s_err_beat <= std_logic_vector(to_unsigned(s_w_index, 8));
 
-            when idle =>
-                if valid='1' and s_ready='1' then
-                    if s_4k_check_ok='0' then
-                        state_next <= idle;
-                    else
-                        if cmd.cmd_write='1' then
-                            state_next <= wr_aw;
-                        else
-                            state_next <= rd_ar;
-                        end if;
-                    end if;
-                end if;
+					case bresp is
+						when "00" => s_err_valid <= '1'; s_err_code <= x"10";
+						when "10" => s_err_valid <= '1'; s_err_code <= x"12";
+						when "11" => s_err_valid <= '1'; s_err_code <= x"13";
+						when others => s_err_valid <= '1'; s_err_code <= x"11";
+					end case;
 
-            when wr_aw =>
-                if awready='1' then
-                    state_next <= wr_w;
-                end if;
+					if s_last_beat='1' then
+						s_cmd_done <= '1';
+					end if;
 
-            when wr_w =>
-                if wready='1' then
-                    state_next <= wr_b;
-                end if;
+				end if;
+			end if;
 
-            when wr_b =>
-                if s_beat_done='1' then
-                    if s_cmd_done='1' then
-                        if valid='1' then
-                            if cmd.cmd_write='1' then
-                                state_next <= wr_aw;
-                            else
-                                state_next <= rd_ar;
-                            end if;
-                        else
-                            state_next <= idle;
-                        end if;
-                    else
-                        state_next <= wr_aw;  -- prossimo beat
-                    end if;
-                end if;
+			----------------------------------------------------------------
+			-- READ-family (OKAY/SLVERR/DECERR)
+			----------------------------------------------------------------
+			if s_cmd_is_write='0' then
 
-            when rd_ar =>
-                if arready='1' then
-                    state_next <= rd_r;
-                end if;
+				-- latch codice nel ciclo di rvalid
+				if state_current = rd_r and rvalid='1' and s_rready='1' then
 
-            when rd_r =>
-                if s_beat_done='1' then
-                    if s_cmd_done='1' then
-                        if valid='1' then
-                            if cmd.cmd_write='1' then
-                                state_next <= wr_aw;
-                            else
-                                state_next <= rd_ar;
-                            end if;
-                        else
-                            state_next <= idle;
-                        end if;
-                    else
-                        state_next <= rd_ar;  -- prossimo beat
-                    end if;
-                end if;
+					s_err_id   <= s_cmd_id_cur;
+					s_err_addr <= s_addr_cur;
+					s_err_beat <= std_logic_vector(to_unsigned(s_r_index, 8));
 
-            when others =>
-                state_next <= idle;
+					case rresp is
+						when "00" => s_err_code <= x"10";
+						when "10" => s_err_code <= x"12";
+						when "11" => s_err_code <= x"13";
+						when others => s_err_code <= x"11";
+					end case;
 
-        end case;
-    end process;
+				end if;
+
+				-- risposta READ ritardata
+				if state_current = rd_r and s_beat_done='1' then
+					s_err_valid <= '1';
+
+					if s_last_beat='1' then
+						s_cmd_done <= '1';
+					end if;
+				end if;
+
+				-- clear
+				if s_cmd_done='1' then
+					s_err_valid <= '0';
+					s_cmd_done  <= '0';
+				end if;
+
+			end if;
+
+		end if;
+	end process;
+
+
+
+
+
+
+
+
+
+	fsm_comb_proc : process(
+		state_current,
+		valid,
+		cmd,
+		s_ready,
+		s_4k_check_ok,
+		awready,
+		wready,
+		arready,
+		s_beat_done,
+		s_cmd_done,
+		s_last_beat
+	)
+	begin
+		state_next <= state_current;
+
+		case state_current is
+
+			----------------------------------------------------------------
+			-- IDLE → decide WRITE o READ
+			----------------------------------------------------------------
+			when idle =>
+				if valid='1' and s_ready='1' then
+					if s_4k_check_ok='0' then
+						state_next <= idle;
+					else
+						if cmd.cmd_write='1' then
+							state_next <= wr_aw;
+						else
+							state_next <= rd_ar;
+						end if;
+					end if;
+				end if;
+
+			----------------------------------------------------------------
+			-- WRITE ADDRESS
+			----------------------------------------------------------------
+			when wr_aw =>
+				if awready='1' then
+					state_next <= wr_w;
+				end if;
+
+			----------------------------------------------------------------
+			-- WRITE DATA
+			----------------------------------------------------------------
+			when wr_w =>
+				if wready='1' then
+					state_next <= wr_resp;   -- ex wr_b
+				end if;
+
+			----------------------------------------------------------------
+			-- WRITE RESP (ex wr_b)
+			-- beat AXI-Lite → s_beat_done
+			-- ultimo beat → wr_resp → idle
+			-- non ultimo beat → wr_aw
+			----------------------------------------------------------------
+			when wr_resp =>
+
+				if s_beat_done='1' then
+
+					if s_cmd_done='1' then
+						-- ultimo beat → chiusura comando
+						state_next <= idle;
+
+					else
+						-- prossimo beat
+						state_next <= wr_aw;
+					end if;
+
+				end if;
+
+			----------------------------------------------------------------
+			-- READ ADDRESS
+			----------------------------------------------------------------
+			when rd_ar =>
+				if arready='1' then
+					state_next <= rd_r;
+				end if;
+
+			----------------------------------------------------------------
+			-- READ DATA (beat AXI-Lite)
+			-- rvalid arriva nello stesso ciclo del beat
+			-- ma la chiusura comando deve avvenire un ciclo dopo → rd_resp
+			----------------------------------------------------------------
+			when rd_r =>
+
+				if s_beat_done='1' then
+
+					if s_last_beat = '1' then
+						state_next <= rd_resp;
+					else
+						state_next <= rd_ar;
+					end if;
+
+				end if;
+
+			----------------------------------------------------------------
+			-- READ RESP (nuovo stato)
+			-- chiusura comando READ un ciclo dopo il beat
+			----------------------------------------------------------------
+			when rd_resp =>
+				state_next <= idle;
+
+			----------------------------------------------------------------
+			when others =>
+				state_next <= idle;
+
+		end case;
+	end process;
+
 
     --------------------------------------------------------------------
     -- Canale AXI WRITE DATA (W): wdata, wvalid, index
@@ -694,6 +890,7 @@ begin
             s_wdata_cur  <= (others => '0');
             s_wstrb_cur  <= (others => '0');
             s_w_index    <= 0;
+            s_err_w_index    <= 0;
 
         elsif rising_edge(clk) then
 
@@ -709,7 +906,9 @@ begin
                     s_wvalid_reg <= '0';
                 end if;
 
-            elsif state_current = wr_b then
+            elsif state_current = wr_resp then
+
+				s_err_w_index <= s_w_index;
 
                 if bvalid='1' and s_bready='1' then
                     if s_burst_len_cur > 1 and s_w_index < s_burst_len_cur - 1 then
@@ -730,85 +929,119 @@ begin
         end if;
     end process;
 
-    --------------------------------------------------------------------
-    -- Copia WRITE → parser (LOG con impulso s_wr_log_pulse)
-    --------------------------------------------------------------------
-    wr_copy_proc : process(clk, resetn)
-    begin
-        if resetn='0' then
-            s_wr_valid <= '0';
-            s_wr_last  <= '0';
-            s_wr_data  <= (others => '0');
-            s_wr_id    <= (others => '0');
+	--------------------------------------------------------------------
+	-- Copia WRITE → parser (LOG con impulso s_wr_log_pulse)
+	--------------------------------------------------------------------
+	wr_copy_proc : process(clk, resetn)
+	begin
+		if resetn='0' then
+			s_wr_valid <= '0';
+			s_wr_last  <= '0';
+			s_wr_data  <= (others => '0');
+			s_wr_id    <= (others => '0');
 
-        elsif rising_edge(clk) then
+		elsif rising_edge(clk) then
 
-            s_wr_valid <= '0';
-            s_wr_last  <= '0';
+			s_wr_valid <= '0';
+			s_wr_last  <= '0';
 
-            -- LOG WRITE: un solo ciclo, dati già registrati
-            if s_cmd_is_write='1' and s_wr_log_pulse='1' then
-                s_wr_valid <= '1';
-                s_wr_data  <= s_wdata_cur;
-                s_wr_id    <= s_cmd_id_cur;
+			-- LOG WRITE: un solo ciclo, dati già registrati
+			if s_cmd_is_write='1' and s_wr_log_pulse='1' then
+				s_wr_valid <= '1';
+				s_wr_id    <= s_cmd_id_cur;
 
-                if s_w_index = s_burst_len_cur - 1 then
-                    s_wr_last <= '1';
-                end if;
-            end if;
+				----------------------------------------------------------------
+				-- Dato WRITE verso parser:
+				-- - normale: s_wdata_cur
+				-- - timeout: DEADBEEF
+				----------------------------------------------------------------
+				if s_timeout = '1' then
+					s_wr_data <= x"DEADBEEF";
+				else
+					s_wr_data <= s_wdata_cur;
+				end if;
 
-        end if;
-    end process;
+				if s_w_index = s_burst_len_cur - 1 then
+					s_wr_last <= '1';
+				end if;
+			end if;
 
-    --------------------------------------------------------------------
-    -- Processo AXI OUT pipelinato (solo segnali AXI)
-    --------------------------------------------------------------------
-    axi_out_proc : process(clk, resetn)
-    begin
-        if resetn = '0' then
+		end if;
+	end process;
 
-            awvalid <= '0';
-            awaddr  <= (others => '0');
-            awprot  <= (others => '0');
+	--------------------------------------------------------------------
+	-- Processo AXI OUT pipelinato (solo segnali AXI)
+	--------------------------------------------------------------------
+	axi_out_proc : process(clk, resetn)
+	begin
+		if resetn = '0' then
 
-            arvalid <= '0';
-            araddr  <= (others => '0');
-            arprot  <= (others => '0');
+			awvalid <= '0';
+			awaddr  <= (others => '0');
+			awprot  <= (others => '0');
 
-            s_bready  <= '0';
-            s_rready  <= '0';
+			arvalid <= '0';
+			araddr  <= (others => '0');
+			arprot  <= (others => '0');
 
-        elsif rising_edge(clk) then
+			s_bready  <= '0';
+			s_rready  <= '0';
 
-            awvalid <= '0';
-            arvalid <= '0';
-            s_bready  <= '0';
-            s_rready  <= '0';
+		elsif rising_edge(clk) then
 
-            case state_current is
+			-- default: nessun segnale AXI attivo
+			awvalid <= '0';
+			arvalid <= '0';
+			s_bready  <= '0';
+			s_rready  <= '0';
 
-                when wr_aw =>
-                    awvalid <= '1';
-                    awaddr  <= s_addr_cur;
-                    awprot  <= cmd.cmd_prot;
+			case state_current is
 
-                when wr_b =>
-                    s_bready <= '1';
+				----------------------------------------------------------------
+				-- WRITE ADDRESS
+				----------------------------------------------------------------
+				when wr_aw =>
+					awvalid <= '1';
+					awaddr  <= s_addr_cur;
+					awprot  <= cmd.cmd_prot;
 
-                when rd_ar =>
-                    arvalid <= '1';
-                    araddr  <= s_addr_cur;
-                    arprot  <= cmd.cmd_prot;
+				----------------------------------------------------------------
+				-- WRITE RESPONSE (ex wr_b)
+				-- beat AXI WRITE → bready = 1
+				----------------------------------------------------------------
+				when wr_resp =>
+					s_bready <= '1';
 
-                when rd_r =>
-                    s_rready <= '1';
+				----------------------------------------------------------------
+				-- READ ADDRESS
+				----------------------------------------------------------------
+				when rd_ar =>
+					arvalid <= '1';
+					araddr  <= s_addr_cur;
+					arprot  <= cmd.cmd_prot;
 
-                when others =>
-                    null;
+				----------------------------------------------------------------
+				-- READ DATA (beat AXI READ)
+				-- rready = 1 SOLO nel ciclo del beat
+				----------------------------------------------------------------
+				when rd_r =>
+					s_rready <= '1';
 
-            end case;
-        end if;
-    end process;
+				----------------------------------------------------------------
+				-- READ RESP (nuovo stato)
+				-- nessun segnale AXI → tutto default
+				----------------------------------------------------------------
+				when rd_resp =>
+					null;
+
+				----------------------------------------------------------------
+				when others =>
+					null;
+
+			end case;
+		end if;
+	end process;
+
 
     --------------------------------------------------------------------
     -- Handshake verso parser
@@ -832,21 +1065,23 @@ begin
     --------------------------------------------------------------------
     -- Uscite verso wrapper: RECORD rsp
     --------------------------------------------------------------------
-    rsp_out.rsp_valid <= s_rd_valid when s_cmd_is_write = '0'
-                         else s_wr_valid;
+	rsp_out.rsp_valid <= s_rd_valid when s_cmd_is_write = '0'
+						else s_wr_valid;
 
-    rsp_out.rsp_last  <= s_rd_last  when s_cmd_is_write = '0'
-                         else s_wr_last;
+	rsp_out.rsp_last  <= s_rd_last  when s_cmd_is_write = '0'
+						else s_wr_last;
 
-    rsp_out.rsp_data  <= s_rd_data  when s_cmd_is_write = '0'
-                         else s_wr_data;
+	rsp_out.rsp_data  <= s_rd_data  when s_cmd_is_write = '0'
+						else s_wr_data;
 
-    rsp_out.rsp_id    <= s_rd_id    when s_cmd_is_write = '0'
-                         else s_wr_id;
+	rsp_out.rsp_id    <= s_rd_id    when s_cmd_is_write = '0'
+						else s_wr_id;
 
-    rsp_out.rsp_err_valid <= s_cmd_done;
-    rsp_out.rsp_err_code  <= s_err_code;
-    rsp_out.rsp_err_info  <= s_err_info;
-    rsp_out.rsp_err_id    <= s_err_id;
+	rsp_out.rsp_end_cmd   <= s_cmd_done;
+	rsp_out.rsp_err_valid <= s_err_valid;
+	rsp_out.rsp_err_code  <= s_err_code;
+	rsp_out.rsp_err_addr  <= s_err_addr;
+	rsp_out.rsp_err_beat  <= s_err_beat;
+	rsp_out.rsp_err_id    <= s_err_id;
 
 end architecture rtl;
