@@ -1,6 +1,6 @@
 # DexterLab AXI-Lite Backend Documentation
 
-Version: 1.1.0
+Version: 1.2.0
 
 Directory:
 
@@ -15,6 +15,8 @@ The AXI-Lite backend implements the AXI-Lite execution layer of the DexterLab co
 Although AXI-Lite is a single-beat protocol, the backend preserves compatibility with the complete DexterLab command set by internally sequencing multibeat commands into deterministic AXI-Lite single-beat accesses.
 
 The documentation is organized into modular documents that may be read independently or as part of the complete AXI-Lite documentation suite.
+
+Version 1.2.0 maintains full compatibility with the current DexterLab parser ecosystem while preserving the established AXI-Lite execution model.
 
 ---
 
@@ -452,9 +454,9 @@ Documents reference related material for easier navigation.
 Terminology follows:
 
 ```text
-DexterLab Parser v1.1.0
+DexterLab Parser v1.3.0
 
-AXI-Lite Backend v1.1.0
+AXI-Lite Backend v1.2.0
 ```
 
 ---
@@ -506,9 +508,9 @@ System Integration
 The documentation is aligned with:
 
 ```text
-DexterLab Parser v1.1.0
+DexterLab Parser v1.3.0
 
-AXI-Lite Backend v1.1.0
+AXI-Lite Backend v1.2.0
 ```
 
 and serves as the primary reference for developing, integrating, simulating, validating, and maintaining the AXI-Lite backend.

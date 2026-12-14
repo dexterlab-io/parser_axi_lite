@@ -1,12 +1,14 @@
 # DexterLab AXI-Lite Backend
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document provides a high-level overview of the DexterLab AXI-Lite backend.
 
 The AXI-Lite backend translates protocol-independent DexterLab commands into AXI-Lite transactions while preserving the command semantics defined by the DexterLab architecture.
 
 Although AXI-Lite is a single-beat protocol, the backend supports the complete DexterLab command set by internally sequencing multibeat commands into deterministic AXI-Lite single-beat accesses.
+
+Version 1.2.0 maintains the established AXI-Lite execution model while aligning the backend with the current DexterLab Parser ecosystem.
 
 ---
 
@@ -469,6 +471,10 @@ Response Generation
 Error Handling
 
 rsp_end_cmd Generation
+
+Parser Ecosystem Compatibility
+
+Long-Term Regression Stability
 ```
 
 The verification environment validates both protocol compliance and command-level behavior.
@@ -592,6 +598,8 @@ Defensive Validation
 ```
 
 allowing identical command streams to execute on both AXI-Lite and AXI-FULL backends without modification.
+
+Version 1.2.0 retains full backward compatibility while aligning the backend with the current DexterLab Parser v1.3.0 ecosystem.
 
 ---
 

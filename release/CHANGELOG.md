@@ -4,6 +4,106 @@ Entries are listed from newest to oldest.
 
 ---
 
+# [1.2.0] – 2026-12-12
+
+## Changed
+
+### Ecosystem Alignment
+
+Aligned the AXI-Lite backend with the current DexterLab Parser v1.3.0 ecosystem.
+
+No RTL behavioral changes were introduced.
+
+The AXI-Lite execution model remains unchanged.
+
+---
+
+### Documentation
+
+Documentation updated and reviewed for consistency with:
+
+```text
+DexterLab Parser v1.3.0
+
+Current Documentation Standards
+
+Current Release Packaging Structure
+```
+
+Updated areas include:
+
+```text
+Version Documentation
+
+Release Notes
+
+Change Log
+
+Compatibility References
+```
+
+---
+
+### Validation
+
+Validation activities were repeated using the current DexterLab ecosystem.
+
+Verification coverage includes:
+
+```text
+Single Transfers
+
+Burst Emulation
+
+FIFO Emulation
+
+WRAP Emulation
+
+WSTRB Handling
+
+Response Generation
+
+Error Reporting
+
+Timeout Handling
+
+Command Completion
+```
+
+Validation performed using:
+
+```text
+GHDL
+
+Vivado / XSIM
+```
+
+---
+
+## Compatibility
+
+Compatible with:
+
+```text
+DexterLab Parser v1.3.0
+```
+
+No command-file migration required.
+
+No RTL migration required.
+
+Existing simulations remain compatible.
+
+---
+
+## Notes
+
+This release focuses on ecosystem consistency, documentation maintenance, validation refresh, and long-term compatibility.
+
+Behavior of the AXI-Lite backend is unchanged from version 1.1.0.
+
+---
+
 # [1.1.0] – 2026-10-08
 
 ## Added

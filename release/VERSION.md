@@ -1,13 +1,13 @@
 # DexterLab AXI-Lite Backend
 
-Version: 1.1.0
+Version: 1.2.0
 
-Release Date: 2026-10-08
+Release Date: 2026-12-12
 
 Compatible With:
 
 ```text
-DexterLab Parser v1.1.0
+DexterLab Parser v1.3.0
 ```
 
 Status:
@@ -20,11 +20,11 @@ Stable
 
 # Release Overview
 
-This release introduces the AXI-Lite backend aligned with the DexterLab Parser v1.1.0 architecture.
+This release aligns the AXI-Lite backend with the current DexterLab Parser v1.3.0 ecosystem.
 
-The backend provides a complete AXI-Lite execution engine fully integrated with the standard DexterLab command ecosystem.
+The backend preserves complete compatibility with the DexterLab command model while maintaining deterministic AXI-Lite execution semantics.
 
-The implementation supports both native single-transfer commands and multibeat command execution through AXI-Lite transaction sequencing.
+The release includes updated documentation, validation activities, ecosystem alignment, and compatibility updates.
 
 ---
 
@@ -231,7 +231,7 @@ following the DexterLab Documentation Suite structure.
 Version:
 
 ```text
-1.0.0
+1.1.0
 ```
 
 Status:
@@ -242,24 +242,20 @@ Stable
 
 ---
 
-# Changes Since Version 1.0.0
+# Changes Since Version 1.1.0
 
 Major updates include:
 
 ```text
-Alignment with DexterLab Parser v1.1.0
+Documentation Refresh
 
-Updated Command Architecture
+Validation Refresh
 
-Unified Response Model
+DexterLab Parser v1.3.0 Compatibility
 
-rsp_end_cmd Integration
+Ecosystem Alignment
 
-Updated Documentation Suite
-
-Multibeat Command Sequencing Documentation
-
-Error Model Improvements
+Release Packaging Update
 ```
 
 ---

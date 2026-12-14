@@ -1,6 +1,6 @@
 # DexterLab AXI-Lite Command Mapping
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document describes how protocol-independent DexterLab commands are translated into AXI-Lite transactions by the AXI-Lite backend.
 
@@ -22,6 +22,8 @@ R
 ```
 
 The mapping preserves the command semantics defined by the DexterLab architecture while remaining fully compliant with AXI-Lite protocol limitations.
+
+Version 1.2.0 maintains the established command translation model while aligning the AXI-Lite backend with the current DexterLab Parser ecosystem.
 
 ---
 
@@ -215,6 +217,7 @@ BURST_WRITE
 +----------------+
         |
         v
+
 WRITE Beat 0
 
 WRITE Beat 1
@@ -236,376 +239,393 @@ addr_2 = base_addr + 2*size
 ...
 ```
 
-Each generated beat*becomes an independent AXI-Lite*write transaction.
+Each generated beat becomes an independent AXI-Lite write transaction.
 
 ---
 
-# *. FIFO Write Mapping
+# 7. FIFO Write Mapping
 
-Logical comm*nd:
+Logical command:
 
-```*ext
+```text
 FIFO_WRITE
 ```
 
-Execution mode*:
+Execution model:
 
 ```text
 FIFO_WRITE
         |
-  *    *v
+        v
+
 Multiple AXI-Lite Writes
 ```
 
-*ddress generation:
+Address generation:
 
 ```text
-addr*n = base_addr
+addr_n = base_addr
 ```
 
-for every gener*ted beat.
-
-Example*
-
-```text
-Beat 0 →*0x3000
-
-Beat*1 → 0x3000
-
-Beat*2 → 0x3000
-``*
-
-The AX*-Lite bus still sees independent*transactions.
-
----
-
-# 8* WRAP Write Mapping
-
-Logical comma*d:
-
-```*ext
-WRAP_WRITE
-```
-
-Execution mode*:
-
-```text
-WRAP_WRITE
-        |
-*       v
-Address Generator
-       *|
-       *v
-Multiple AXI-Lite Writes*```
+for every generated beat.
 
 Example:
 
 ```text
-Wrap*Boundary
+Beat 0 → 0x3000
+
+Beat 1 → 0x3000
+
+Beat 2 → 0x3000
+```
+
+The AXI-Lite bus still sees independent transactions.
+
+---
+
+# 8. WRAP Write Mapping
+
+Logical command:
+
+```text
+WRAP_WRITE
+```
+
+Execution model:
+
+```text
+WRAP_WRITE
+        |
+        v
+
+Address Generator
+        |
+        v
+
+Multiple AXI-Lite Writes
+```
+
+Example:
+
+```text
+Wrap Boundary
        |
        v
 
-addr_0*
+addr_0
+
 addr_1
 
 addr_2
 
-Wrap*
+Wrap
+
 addr_0
 ```
 
-The backend preserves*WRAP semantics while generating va*id*AXI-Lite accesses.
+The backend preserves WRAP semantics while generating valid AXI-Lite accesses.
 
 ---
 
-# 9* Read Command Mapping
+# 9. Read Command Mapping
 
-Read comman*s are executed through*
+Read commands are executed through:
 
 ```text
-AR Channel*
+AR Channel
+
 R Channel
 ```
 
 ---
 
-# 10* Single Read Mapping
+# 10. Single Read Mapping
 
-Logical comm*nd:
+Logical command:
 
-```text*READ
+```text
+READ
 ```
 
-AXI-Lite mapping*
+AXI-Lite mapping:
 
 ```text
 ARVALID = 1
-*``
+```
 
 Expected response:
 
 ```text
-RV*LID
+RVALID
 
 RDATA
 
-*RESP
+RRESP
 ```
 
 Characteristics:
 
-- One *ddress phase
-- One read phase*- One response
+- One address phase
+- One read phase
+- One response
 
 ---
 
-# 11* BURST Read Mapping
+# 11. BURST Read Mapping
 
-Logical comma*d:
+Logical command:
 
-```*ext
+```text
 BURST_READ
 ```
 
-Execution sequ*nce:
+Execution sequence:
 
 ```text
-READ Beat*0
+READ Beat 0
 
 READ Beat 1
 
-READ Beat*2
+READ Beat 2
 
 ...
 ```
 
-Address generation*
+Address generation:
 
 ```text
 addr_0
 
-*ddr_1
+addr_1
 
 addr_2
 
 ...
-``*
+```
 
-using standard*incrementing semantics.
+using standard incrementing semantics.
 
 ---
 
-# 12* FIFO Read Mapping
+# 12. FIFO Read Mapping
 
-Logical comman*:
+Logical command:
 
-```text*FIFO_READ
+```text
+FIFO_READ
 ```
 
-Address generation*
+Address generation:
 
 ```text
 addr_n = base_addr
-*``
+```
 
-for every generated transactio**
+for every generated transaction.
 
-Used for FIFO-style peripherals.*
+Used for FIFO-style peripherals.
+
 ---
 
 # 13. WRAP Read Mapping
 
-*ogical command:
+Logical command:
 
 ```text
-WRAP_READ**``
+WRAP_READ
+```
 
-Address generation follows Dex*erLab WRAP semantics.
+Address generation follows DexterLab WRAP semantics.
 
-The*backend generates the required wra*ped sequence while remaining fully*AXI-Lite compliant.
+The backend generates the required wrapped sequence while remaining fully AXI-Lite compliant.
 
 ---
 
-# 14. By*e Enable Mapping
+# 14. Byte Enable Mapping
 
 The write mask:
-**``text
+
+```text
 cmd_wstrb
 ```
 
-*aps directly to:
+maps directly to:
 
 ```text
 WSTRB
-*``
+```
 
 Rules:
 
 ```text
-WSTR*[i] = 1
+WSTRB[i] = 1
     -> byte written
 
-WSTRB*i* = 0
+WSTRB[i] = 0
     -> byte preserved
-*``
+```
 
 No transformation is applied.
-*---
 
-* 15. ID Mapping
+---
 
-Command correlati*n uses:
+# 15. ID Mapping
+
+Command correlation uses:
 
 ```text
 cmd_id
 ```
 
-The*backend preserves the command iden*ifier throughout execution.
+The backend preserves the command identifier throughout execution.
 
-Respo*ses contain:
+Responses contain:
 
 ```text
 rsp_id
-*``
+```
 
-allowing command*response correlation.
-
----
-
-# 16. *esponse Mapping*
-AXI-Lite responses are translated*into DexterLab responses.
+allowing command-response correlation.
 
 ---
 
-##*Write Responses
+# 16. Response Mapping
 
-```*ext
+AXI-Lite responses are translated into DexterLab responses.
+
+---
+
+## Write Responses
+
+```text
 BRESP
 ```
 
 maps to:
 
-*``text
+```text
 t_rsp_in
 ```
 
 ---
 
-## Read *esponses
+## Read Responses
 
 ```text
 RRESP
-*``
+```
 
 maps to:
 
 ```text
-t_rsp*in
+t_rsp_in
 ```
 
 ---
 
-# 17. AX* Response Translation
+# 17. AXI Response Translation
 
-| AXI Respo*se | DexterLab Result |
-|---------*----|------------------|
-| OKAY | *uccess |
+| AXI Response | DexterLab Result |
+|--------------|------------------|
+| OKAY | Success |
 | SLVERR | Error |
-| DECE*R | Error |
+| DECERR | Error |
 
-Additional backend er*or information may be generated wh*n required.
+Additional backend error information may be generated when required.
 
 ---
 
-# 18. Backend Ge*erated Errors
+# 18. Backend Generated Errors
 
-Possible error cate*ories include:
+Possible error categories include:
 
 ```text
-Alignment *rrors
+Alignment Errors
 
 Boundary Errors
 
-Sequencing*Errors
+Sequencing Errors
 
 WSTRB Errors
 
-Timeout Erro*s
+Timeout Errors
 ```
 
-Errors are reported through*
+Errors are reported through:
 
 ```text
 rsp_err_valid
 
-rsp_err_c*de
+rsp_err_code
 
 rsp_err_addr
 
 rsp_err_beat
 
-rs*_err_id
+rsp_err_id
 ```
 
-Detailed definitions *re documented in:
+Detailed definitions are documented in:
 
 ```text
-DexterL*b AXI-Lite Error Model.md
+DexterLab AXI-Lite Error Model.md
 ```
 
----*
+---
+
 # 19. Command Completion Mapping
-*The backend follows the standard D*xterLab completion model.
 
-Command*completion occurs through:
+The backend follows the standard DexterLab completion model.
 
-```tex*
+Command completion occurs through:
+
+```text
 rsp_end_cmd
 ```
 
 Example:
 
-```tex*
+```text
 Last Generated Beat
         |
-   *    v
+        v
 Last Response Accepted
-     *  |
+        |
         v
 rsp_end_cmd
 ```
 
-Com*and execution is not considered co*plete until:
+Command execution is not considered complete until:
 
 ```text
-rsp_end_cmd * '1'
+rsp_end_cmd = '1'
 ```
 
 ---
 
-# 20. Locked Comman* Sequences
+# 20. Locked Command Sequences
 
-Protected command sequ*nces use:
+Protected command sequences use:
 
 ```text
 cmd_lock
 ```
 
-I*portant:
+Important:
 
 ```text
-cmd_lock is inte*preted by the Arbiter.
+cmd_lock is interpreted by the Arbiter.
 ```
 
-The AX*-Lite backend itself does not impl*ment ownership management.
+The AXI-Lite backend itself does not implement ownership management.
 
-The ba*kend executes commands normally wh*le ownership is maintained externa*ly.
+The backend executes commands normally while ownership is maintained externally.
 
 ---
 
-# 21. Related Documentat*on
+# 21. Related Documentation
 
-This document is part of the A*I-Lite backend documentation suite.
+This document is part of the AXI-Lite backend documentation suite.
 
 ```text
 DexterLab AXI-Lite Backend.md
@@ -640,6 +660,8 @@ Command Completion
 ```
 
 allowing identical command streams to execute correctly on both AXI-Lite and AXI-FULL backends.
+
+Version 1.2.0 maintains full backward compatibility and introduces no behavioral changes to the AXI-Lite command translation model.
 
 ---
 

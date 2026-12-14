@@ -1,12 +1,14 @@
 # DexterLab AXI-Lite Timing Specification
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document defines the timing and handshake behavior of the DexterLab AXI-Lite backend.
 
 The backend converts DexterLab commands into AXI-Lite bus transactions while preserving command semantics through deterministic command sequencing.
 
 Although AXI-Lite is a single-beat protocol, the backend supports multibeat DexterLab commands by internally generating sequences of AXI-Lite single-beat accesses.
+
+Version 1.2.0 preserves the established AXI-Lite timing model while maintaining compatibility with the current DexterLab Parser ecosystem.
 
 ---
 
@@ -428,6 +430,8 @@ Protocol Compliance
 
 throughout the stall period.
 
+All handshake timing remains deterministic and protocol-compliant regardless of stall duration.
+
 ---
 
 # 13. Timeout Behavior
@@ -543,6 +547,8 @@ Command Completion
 ```
 
 while maintaining deterministic, synchronous, and protocol-compliant behavior.
+
+Version 1.2.0 introduces no timing-model changes and remains fully backward compatible with previous AXI-Lite backend releases.
 
 ---
 

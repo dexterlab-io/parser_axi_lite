@@ -1,12 +1,14 @@
 # DexterLab AXI-Lite Architecture
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document describes the internal architecture of the DexterLab AXI-Lite backend.
 
 The AXI-Lite backend translates protocol-independent DexterLab commands into AXI-Lite bus transactions while preserving the command semantics defined by the DexterLab architecture.
 
 Although AXI-Lite is a single-beat protocol, the backend supports the complete DexterLab command set by internally converting multibeat commands into deterministic sequences of AXI-Lite single-beat accesses.
+
+Version 1.2.0 preserves the established AXI-Lite execution architecture while maintaining compatibility with the current DexterLab Parser ecosystem.
 
 The backend is fully synchronous and operates within a single clock domain.
 
@@ -49,6 +51,8 @@ WRAP_CHECK
 
 WSTRB Operations
 ```
+
+The supported feature set is unchanged from previous releases and remains fully compatible with the standardized DexterLab command model.
 
 Although AXI-Lite does not support native burst transactions, the backend preserves full compatibility with the DexterLab command architecture.
 
@@ -646,6 +650,8 @@ Command Completion
 ```
 
 while maintaining full AXI-Lite protocol compliance and deterministic behavior.
+
+Version 1.2.0 maintains full backward compatibility while aligning documentation and validation activities with the current DexterLab Parser v1.3.0 ecosystem.
 
 ---
 

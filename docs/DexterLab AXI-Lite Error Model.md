@@ -1,6 +1,6 @@
 # DexterLab AXI-Lite Error Model
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document defines the error model implemented by the DexterLab AXI-Lite backend.
 
@@ -26,6 +26,8 @@ rsp_end_cmd
 ```
 
 The goal of the error model is to provide deterministic, traceable, and protocol-independent error reporting.
+
+Version 1.2.0 preserves the established AXI-Lite error architecture while maintaining compatibility with the current DexterLab Parser ecosystem.
 
 ---
 
@@ -638,6 +640,8 @@ This guarantees deterministic behavior.
 
 # 16. Error Source Classification
 
+The classification remains unchanged in Version 1.2.0.
+
 Errors may originate from:
 
 ---
@@ -759,6 +763,8 @@ rsp_end_cmd
 ```
 
 ensuring consistent behavior across the entire DexterLab ecosystem.
+
+Version 1.2.0 introduces no changes to error classification, reporting semantics, or completion behavior.
 
 ---
 

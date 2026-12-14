@@ -1,8 +1,8 @@
 # DexterLab AXI-Lite Backend — Release Notes
 
-Version: 1.1.0
+Version: 1.2.0
 
-Release Date: 2026-10-08
+Release Date: 2026-12-12
 
 Status:
 
@@ -13,18 +13,18 @@ Stable
 Compatible With:
 
 ```text
-DexterLab Parser v1.1.0
+DexterLab Parser v1.3.0
 ```
 
 ---
 
 # Overview
 
-Release 1.1.0 introduces the AXI-Lite backend aligned with the DexterLab Parser v1.1.0 command architecture.
+Release 1.2.0 aligns the AXI-Lite backend with the current DexterLab Parser v1.3.0 ecosystem.
 
-The backend provides a complete AXI-Lite execution engine capable of executing protocol-independent DexterLab commands while preserving the standardized command and response model.
+The backend preserves complete compatibility with the DexterLab command model while maintaining deterministic AXI-Lite execution semantics.
 
-Although AXI-Lite does not support native burst transactions, the backend maintains compatibility with the complete DexterLab command set through internal transaction sequencing.
+This release focuses on ecosystem alignment, documentation updates, validation refresh, and long-term maintenance consistency.
 
 This release includes:
 
@@ -34,6 +34,18 @@ This release includes:
 - Complete documentation suite
 - GHDL simulation environment
 - Vivado / XSIM simulation environment
+
+---
+
+# Release Focus
+
+Version 1.2.0 is primarily a maintenance and ecosystem-alignment release.
+
+No command-language changes are required.
+
+No RTL migration is required.
+
+Existing simulations and command files remain fully compatible.
 
 ---
 
@@ -250,6 +262,12 @@ The AXI-Lite backend has been validated through:
 GHDL Simulation
 
 Vivado / XSIM Simulation
+
+Parser Ecosystem Regression
+
+Documentation Validation
+
+Long-Term Compatibility Verification
 ```
 
 Verification coverage includes:
@@ -321,8 +339,6 @@ User Signals
 Planned enhancements include:
 
 ```text
-AHB-Lite Backend
-
 TileLink-UL Backend
 
 Additional Verification Coverage
@@ -336,9 +352,9 @@ Additional Integration Examples
 
 # Summary
 
-Release 1.1.0 delivers a complete, stable, and fully documented AXI-Lite backend aligned with the DexterLab Parser v1.1.0 architecture.
+Release 1.2.0 maintains the AXI-Lite backend as a stable and fully validated component of the DexterLab Parser v1.3.0 ecosystem.
 
-The backend preserves compatibility with the complete DexterLab command model by translating multibeat commands into deterministic sequences of AXI-Lite single-beat accesses, allowing the same command streams to execute consistently across AXI-Lite and AXI-FULL implementations.
+The backend continues to provide deterministic AXI-Lite execution while preserving compatibility with the complete DexterLab command model and documentation framework.
 
 ---
 

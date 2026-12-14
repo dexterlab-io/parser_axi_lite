@@ -1,6 +1,6 @@
 # DexterLab AXI-Lite Integration Guide
 
-Version: 1.1.0
+Version: 1.2.0
 
 This document provides guidelines for integrating the DexterLab AXI-Lite backend into AXI-Lite based systems.
 
@@ -16,6 +16,8 @@ It covers:
 - System-level recommendations
 
 The AXI-Lite backend is designed to integrate cleanly into FPGA designs, SoC architectures, and verification environments while preserving the standard DexterLab command model.
+
+Version 1.2.0 maintains the established integration model while aligning the backend documentation and validation flow with the current DexterLab Parser ecosystem.
 
 ---
 
@@ -590,6 +592,8 @@ Additionally verify:
 ```text
 Custom Command Sources
 
+Command Source Independence
+
 Defensive Validation
 
 Boundary Checking
@@ -627,6 +631,8 @@ Before release verify:
 [ ] rsp_end_cmd Verified
 
 [ ] Address Map Reviewed
+
+[ ] Custom Command Source Verified
 
 [ ] Regression Suite Passed
 ```
@@ -704,6 +710,8 @@ Command Completion
 ```
 
 through deterministic internal command sequencing while remaining fully AXI-Lite compliant.
+
+Version 1.2.0 introduces no integration-model changes and remains fully backward compatible with previous AXI-Lite backend releases.
 
 ---
 
